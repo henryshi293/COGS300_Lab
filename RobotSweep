@@ -1,0 +1,158 @@
+#include <Servo.h>
+
+// --- Existing pins (unchanged) ---
+const int leftIR = 6; 
+const int rightIR = 5;
+const int enA = 9;   // Right motor speed
+const int enB = 3;   // Left motor speed
+const int in1 = 8;   // Right motor direction
+const int in2 = 7;   // Right motor direction
+const int in3 = 4;   // Left motor direction
+const int in4 = 2;   // Left motor direction
+const int motorSpeed = 100;
+
+// --- New Sweep Components ---
+const int trigPin = 11;
+const int echoPin = 12;
+const int servoPin = 10;
+
+Servo sweepServo;
+
+// Bayes Filter Setup
+const int numAngles = 8;  
+const int stepAngle = 180 / (numAngles - 1);
+double probs[numAngles];
+double distances[numAngles];
+double likelihood[numAngles];
+
+void setup() {
+  Serial.begin(9600);
+
+  // Motor pins as before
+  pinMode(leftIR, INPUT); 
+  pinMode(rightIR, INPUT);
+  pinMode(enA, OUTPUT);
+  pinMode(enB, OUTPUT);
+  pinMode(in1, OUTPUT);
+  pinMode(in2, OUTPUT);
+  pinMode(in3, OUTPUT);
+  pinMode(in4, OUTPUT);
+
+  // Servo & ultrasonic setup
+  sweepServo.attach(servoPin);
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  // Initialize Bayes distribution uniform
+  for (int i = 0; i < numAngles; i++) {
+    probs[i] = 1.0 / numAngles;
+  }
+}
+
+// --- Movement Functions (from your code) ---
+void forward() {
+  digitalWrite(in1, HIGH);
+  digitalWrite(in2, LOW);
+  digitalWrite(in3, HIGH);
+  digitalWrite(in4, LOW);
+  analogWrite(enA, motorSpeed);
+  analogWrite(enB, motorSpeed);
+}
+
+void turnLeft() {
+  digitalWrite(in1, HIGH);
+  digitalWrite(in2, LOW);
+  digitalWrite(in3, LOW);
+  digitalWrite(in4, HIGH);
+  analogWrite(enA, motorSpeed);
+  analogWrite(enB, motorSpeed);
+}
+
+void turnRight() {
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, HIGH);
+  digitalWrite(in3, HIGH);
+  digitalWrite(in4, LOW);
+  analogWrite(enA, motorSpeed);
+  analogWrite(enB, motorSpeed);
+}
+
+void stop() {
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, LOW);
+  digitalWrite(in3, LOW);
+  digitalWrite(in4, LOW);
+}
+
+// --- Ultrasonic Read ---
+double getDistanceCM() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  long duration = pulseIn(echoPin, HIGH, 20000); 
+  return duration * 0.0343 / 2.0;
+}
+
+// --- Sweep Collect Distances ---
+void sweepScan() {
+  for(int i = 0; i < numAngles; i++) {
+    int angle = i * stepAngle;
+    sweepServo.write(angle);
+    delay(200);
+    distances[i] = getDistanceCM();
+  }
+}
+
+// --- Bayes Update ---
+void updateBayes() {
+  double maxDist = 0;
+  for(int i=0;i<numAngles;i++) if(distances[i] > maxDist) maxDist = distances[i];
+
+  for(int i=0;i<numAngles;i++){
+    likelihood[i] = 1.0 - (distances[i] / maxDist);
+    probs[i] *= likelihood[i];
+  }
+
+  double sum = 0;
+  for(int i=0;i<numAngles;i++) sum += probs[i];
+  for(int i=0;i<numAngles;i++) probs[i] /= sum;
+}
+
+int bestDirection() {
+  int idx = 0;
+  double maxVal = 0;
+  for(int i=0;i<numAngles;i++){
+    if(probs[i] > maxVal){
+      maxVal = probs[i];
+      idx = i;
+    }
+  }
+  return idx;
+}
+
+// --- Decide Movement Based on Best Direction ---
+void goToward(int dirIndex) {
+  int angle = dirIndex * stepAngle;
+
+  if(angle < 60) {
+    turnRight();
+  } 
+  else if(angle > 120) {
+    turnLeft();
+  } 
+  else {
+    forward();
+  }
+
+  delay(300); 
+  stop();
+}
+
+void loop() {
+  sweepScan();
+  updateBayes();
+  int dir = bestDirection();
+  goToward(dir);
+}
