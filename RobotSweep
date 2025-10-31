@@ -1,28 +1,27 @@
 #include <Servo.h>
 
-const int leftIR = 6; 
-const int rightIR = 5;
+const int trigPin = 11;     // Ultrasonic Trigger
+const int echoPin = 13;     // Ultrasonic Echo
+const int servoPin = A0;    // Servo Signal Pin
+
 const int enA = 9;   // Right motor speed
 const int enB = 3;   // Left motor speed
 const int in1 = 8;   // Right motor direction
 const int in2 = 7;   // Right motor direction
 const int in3 = 4;   // Left motor direction
-const int in4 = 2;   // Left motor direction (MOVED from pin 2)
+const int in4 = 2;   // Left motor direction
 
-const int motorSpeed = 100;
-
-// Ultrasonic + Servo
-const int trigPin = 11;
-const int echoPin = 13;
-const int servoPin = A0;
+const int motorSpeed = 80;
 
 Servo sweepServo;
 
 void setup() {
   Serial.begin(9600);
 
-  pinMode(leftIR, INPUT);
-  pinMode(rightIR, INPUT);
+  sweepServo.attach(servoPin);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
 
   pinMode(enA, OUTPUT);
   pinMode(enB, OUTPUT);
@@ -31,12 +30,48 @@ void setup() {
   pinMode(in3, OUTPUT);
   pinMode(in4, OUTPUT);
 
-  pinMode(trigPin, OUTPUT);
-  pinMode(echoPin, INPUT);
-
-  sweepServo.attach(servoPin);
+  stopMotors();
 }
 
+void forward() {
+  analogWrite(enA, motorSpeed);
+  analogWrite(enB, motorSpeed);
+
+  digitalWrite(in1, HIGH); // flag
+  digitalWrite(in2, LOW);
+
+  digitalWrite(in3, HIGH);
+  digitalWrite(in4, LOW);
+}
+
+void turnRight() {
+  analogWrite(enA, motorSpeed);
+  analogWrite(enB, motorSpeed);
+
+  digitalWrite(in1, HIGH);
+  digitalWrite(in2, LOW);
+
+  digitalWrite(in3, HIGH);
+  digitalWrite(in4, LOW);
+}
+
+void turnLeft() {
+  analogWrite(enA, motorSpeed);
+  analogWrite(enB, motorSpeed);
+
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, HIGH);
+
+  digitalWrite(in3, HIGH); // flag
+  digitalWrite(in4, LOW);
+}
+
+void stopMotors() {
+  analogWrite(enA, 0);
+  analogWrite(enB, 0);
+}
+
+// Function to measure distance
 long getDistance() {
   digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
@@ -46,59 +81,30 @@ long getDistance() {
 
   digitalWrite(trigPin, LOW);
 
-  long duration = pulseIn(echoPin, HIGH, 25000);
-  long distance = duration * 0.034 / 2;
+  long duration = pulseIn(echoPin, HIGH, 25000);  // timeout ~25ms
+  long distance = duration * 0.034 / 2;           // convert to cm
 
-  if (distance == 0 || distance > 300) return 300;
+  if (distance == 0 || distance > 300) {
+    return 300; // Cap distance if no reading
+  }
+
   return distance;
 }
 
-// Motor functions
-void forward() {
-  analogWrite(enA, motorSpeed);
-  analogWrite(enB, motorSpeed);
-  digitalWrite(in1, HIGH);
-  digitalWrite(in2, LOW);
-  digitalWrite(in3, HIGH);
-  digitalWrite(in4, LOW);
-}
-
-void turnLeft() {
-  analogWrite(enA, motorSpeed);
-  analogWrite(enB, motorSpeed);
-  digitalWrite(in1, HIGH);
-  digitalWrite(in2, LOW);
-  digitalWrite(in3, LOW);
-  digitalWrite(in4, HIGH);
-}
-
-void turnRight() {
-  analogWrite(enA, motorSpeed);
-  analogWrite(enB, motorSpeed);
-  digitalWrite(in1, LOW);
-  digitalWrite(in2, HIGH);
-  digitalWrite(in3, HIGH);
-  digitalWrite(in4, LOW);
-}
-
-void stopMotors() {
-  digitalWrite(in1, LOW);
-  digitalWrite(in2, LOW);
-  digitalWrite(in3, LOW);
-  digitalWrite(in4, LOW);
-}
-
 void loop() {
-
-  // Sweep to find closest object
   long bestDist = 999;
   int bestAngle = 90;
 
+  // Sweep from left (30°) to right (150°)
   for (int angle = 30; angle <= 150; angle += 10) {
     sweepServo.write(angle);
-    delay(150);
+    delay(400);
 
     long dist = getDistance();
+    Serial.print("Angle: ");
+    Serial.print(angle);
+    Serial.print("  Distance: ");
+    Serial.println(dist);
 
     if (dist < bestDist) {
       bestDist = dist;
@@ -106,29 +112,50 @@ void loop() {
     }
   }
 
+  Serial.println("----------------------------------");
   Serial.print("Closest object at angle: ");
   Serial.print(bestAngle);
-  Serial.print(" distance: ");
-  Serial.println(bestDist);
+  Serial.print("  Distance: ");
+  Serial.print(bestDist);
+  Serial.println(" cm");
 
-  // *** FIXED LEFT/RIGHT LOGIC HERE ***
+  // // Instead of moving motors → just tell us what the robot *would* do.
+  // if (bestDist > 200) {
+  //   Serial.println("No object nearby → Would go FORWARD.");
+  // } 
+  // else if (bestAngle <= 80) {
+  //   Serial.println("Object is RIGHT → Would TURN RIGHT.");
+  // } 
+  // else if (bestAngle >= 130) {
+  //   Serial.println("Object is LEFT → Would TURN LEFT.");
+  // } 
+  // else if (80 < bestAngle && bestAngle < 130) {
+  //   Serial.println("Object ahead → Would go FORWARD.");
+  // }
   if (bestDist > 200) {
+    Serial.println("No object nearby → Would go FORWARD.");
     forward();
-    Serial.println("No object → FORWARD");
-  }
-  else if (bestAngle < 90) {
-    turnRight();
-    Serial.println("Object RIGHT → TURN RIGHT");
-  }
-  else if (bestAngle > 90) {
-    turnLeft();
-    Serial.println("Object LEFT → TURN LEFT");
+    delay(800);
+    stopMotors();
   } 
-  else {
+  else if (bestAngle <= 80) {
+    Serial.println("Object is RIGHT → Would TURN RIGHT.");
+    turnRight();
+    delay(600);
+    stopMotors();
+  } 
+  else if (bestAngle >= 130) {
+    Serial.println("Object is LEFT → Would TURN LEFT.");
+    turnLeft();
+    delay(600);
+    stopMotors();
+  } 
+  else if (80 < bestAngle && bestAngle < 130) {
+    Serial.println("Object ahead → Would go FORWARD.");
     forward();
-    Serial.println("Object AHEAD → FORWARD");
+    delay(800);
+    stopMotors();
   }
-
-  delay(200);
+  Serial.println("----------------------------------\n");
+  delay(1000);
 }
-
