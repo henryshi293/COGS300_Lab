@@ -1,0 +1,82 @@
+// #include <Servo.h>
+
+// const int trigPin = 11;     // Ultrasonic Trigger
+// const int echoPin = 13;     // Ultrasonic Echo
+// const int servoPin = A0;    // Servo Signal Pin
+
+// Servo sweepServo;
+
+// void setup() {
+//   Serial.begin(9600);
+
+//   sweepServo.attach(servoPin);
+
+//   pinMode(trigPin, OUTPUT);
+//   pinMode(echoPin, INPUT);
+// }
+
+// // Function to measure distance
+// long getDistance() {
+//   digitalWrite(trigPin, LOW);
+//   delayMicroseconds(2);
+
+//   digitalWrite(trigPin, HIGH);
+//   delayMicroseconds(10);
+
+//   digitalWrite(trigPin, LOW);
+
+//   long duration = pulseIn(echoPin, HIGH, 25000);  // timeout ~25ms
+//   long distance = duration * 0.034 / 2;           // convert to cm
+
+//   if (distance == 0 || distance > 300) {
+//     return 300; // Cap distance if no reading
+//   }
+
+//   return distance;
+// }
+
+// void loop() {
+//   long bestDist = 999;
+//   int bestAngle = 90;
+
+//   // Sweep from left (30°) to right (150°)
+//   for (int angle = 30; angle <= 150; angle += 10) {
+//     sweepServo.write(angle);
+//     delay(200);
+
+//     long dist = getDistance();
+//     Serial.print("Angle: ");
+//     Serial.print(angle);
+//     Serial.print("  Distance: ");
+//     Serial.println(dist);
+
+//     if (dist < bestDist) {
+//       bestDist = dist;
+//       bestAngle = angle;
+//     }
+//   }
+
+//   Serial.println("----------------------------------");
+//   Serial.print("Closest object at angle: ");
+//   Serial.print(bestAngle);
+//   Serial.print("  Distance: ");
+//   Serial.print(bestDist);
+//   Serial.println(" cm");
+
+//   // Instead of moving motors → just tell us what the robot *would* do.
+//   if (bestDist > 200) {
+//     Serial.println("No object nearby → Would go FORWARD.");
+//   } 
+//   else if (bestAngle < 90) {
+//     Serial.println("Object is RIGHT → Would TURN RIGHT.");
+//   } 
+//   else if (bestAngle > 90) {
+//     Serial.println("Object is LEFT → Would TURN LEFT.");
+//   } 
+//   else {
+//     Serial.println("Object ahead → Would go FORWARD.");
+//   }
+
+//   Serial.println("----------------------------------\n");
+//   delay(1000);
+// }
