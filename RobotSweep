@@ -3,6 +3,7 @@
 // --- Existing pins (unchanged) ---
 const int leftIR = 6; 
 const int rightIR = 5;
+
 const int enA = 9;   // Right motor speed
 const int enB = 3;   // Left motor speed
 const int in1 = 8;   // Right motor direction
@@ -11,10 +12,10 @@ const int in3 = 4;   // Left motor direction
 const int in4 = 2;   // Left motor direction
 const int motorSpeed = 100;
 
-// --- New Sweep Components ---
-const int trigPin = 11;
-const int echoPin = 12;
-const int servoPin = 10;
+// --- Sweep & Ultrasonic ---
+const int servoPin = A0;  // Servo SIGNAL on A0
+const int trigPin = 11;   // Ultrasonic trigger
+const int echoPin = 13;   // Ultrasonic echo (UPDATED)
 
 Servo sweepServo;
 
@@ -28,7 +29,7 @@ double likelihood[numAngles];
 void setup() {
   Serial.begin(9600);
 
-  // Motor pins as before
+  // Motor pins
   pinMode(leftIR, INPUT); 
   pinMode(rightIR, INPUT);
   pinMode(enA, OUTPUT);
@@ -38,7 +39,7 @@ void setup() {
   pinMode(in3, OUTPUT);
   pinMode(in4, OUTPUT);
 
-  // Servo & ultrasonic setup
+  // Servo & ultrasonic
   sweepServo.attach(servoPin);
   pinMode(trigPin, OUTPUT);
   pinMode(echoPin, INPUT);
@@ -49,7 +50,7 @@ void setup() {
   }
 }
 
-// --- Movement Functions (from your code) ---
+// --- Movement Functions ---
 void forward() {
   digitalWrite(in1, HIGH);
   digitalWrite(in2, LOW);
@@ -91,8 +92,9 @@ double getDistanceCM() {
   digitalWrite(trigPin, HIGH);
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
+
   long duration = pulseIn(echoPin, HIGH, 20000); 
-  return duration * 0.0343 / 2.0;
+  return duration * 0.0343 / 2.0;   // cm
 }
 
 // --- Sweep Collect Distances ---
@@ -132,7 +134,7 @@ int bestDirection() {
   return idx;
 }
 
-// --- Decide Movement Based on Best Direction ---
+// --- Move Toward Detected Direction ---
 void goToward(int dirIndex) {
   int angle = dirIndex * stepAngle;
 
